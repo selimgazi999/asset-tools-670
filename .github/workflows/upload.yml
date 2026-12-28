@@ -1,0 +1,44 @@
+name: Asset Sync Pipeline
+
+on:
+  repository_dispatch:
+    types: [instant_upload]
+  workflow_dispatch:
+    inputs:
+      task_payload:
+        description: 'JSON Task Payload'
+        required: true
+
+concurrency:
+  group: sync-${{ github.event.client_payload.task_id || github.run_id }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  upload-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Prepare Workspace Disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" >/dev/null 2>&1 || true
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          pip install --quiet --upgrade pip
+          pip install --quiet -r requirements.txt
+
+      - name: Run Asset Sync Task
+        env:
+          TASK_PAYLOAD: ${{ github.event.client_payload.payload || github.event.inputs.task_payload }}
+        run: |
+          python worker.py
