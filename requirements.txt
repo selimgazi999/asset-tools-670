@@ -1,0 +1,6 @@
+gpmc
+requests
+httpx
+urllib3
+cryptography
+protobuf
